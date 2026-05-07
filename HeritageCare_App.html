@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HeritageCare — Condition Monitoring System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --teal: #0D7377;
+    --teal-dark: #09565a;
+    --teal-light: #14a085;
+    --teal-bg: #e8f7f6;
+    --teal-mid: #b2dedd;
+    --amber: #e8a020;
+    --amber-light: #fef3dc;
+    --red: #c0392b;
+    --red-light: #fde8e6;
+    --green: #27ae60;
+    --green-light: #e8f8ee;
+    --dark: #1a2b2b;
+    --text: #2c3e3e;
+    --muted: #6b8080;
+    --border: #d0e8e7;
+    --bg: #f0f8f7;
+    --white: #ffffff;
+    --card: #ffffff;
+    --sidebar-w: 260px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: var(--dark);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    overflow-y: auto;
+  }
+  .sidebar-brand {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .brand-name {
+    font-family: 'Playfair Display', serif;
+    color: var(--white);
+    font-size: 20px;
+    letter-spacing: 0.5px;
+  }
+  .brand-sub { color: var(--teal-mid); font-size: 11px; margin-top: 3px; letter-spacing: 0.8px; text-transform: uppercase; }
+  .nav-section { padding: 16px 0 8px; }
+  .nav-label { color: rgba(255,255,255,0.3); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; padding: 0 20px 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px; cursor: pointer; color: rgba(255,255,255,0.6);
+    transition: all .2s; border-left: 3px solid transparent; font-size: 13.5px;
+  }
+  .nav-item:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+  .nav-item.active { color: var(--white); border-left-color: var(--teal-light); background: rgba(13,115,119,0.2); }
+  .nav-icon { width: 18px; text-align: center; font-size: 15px; }
+  .sidebar-footer {
+    margin-top: auto; padding: 16px 20px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.4); font-size: 12px;
+  }
+  .user-badge { display: flex; align-items: center; gap: 10px; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--teal); display: flex; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 600; }
+  .user-name { color: rgba(255,255,255,0.7); font-size: 13px; }
+  .user-role { font-size: 11px; }
+
+  /* ─── MAIN ─── */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .topbar {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .page-title { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--dark); }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .alert-badge {
+    background: var(--red); color: white; border-radius: 20px;
+    padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.7} }
+  .content { padding: 28px; flex: 1; }
+
+  /* ─── VIEWS ─── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ─── STAT CARDS ─── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    border: 1px solid var(--border); position: relative; overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(13,115,119,0.12); }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--teal);
+  }
+  .stat-card.warning::before { background: var(--amber); }
+  .stat-card.critical::before { background: var(--red); }
+  .stat-card.good::before { background: var(--green); }
+  .stat-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .stat-value { font-size: 32px; font-weight: 700; color: var(--dark); line-height: 1; }
+  .stat-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .stat-icon { position: absolute; right: 16px; top: 16px; font-size: 24px; opacity: .15; }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--card); border-radius: 12px; border: 1px solid var(--border);
+    overflow: hidden; margin-bottom: 20px;
+  }
+  .card-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title { font-weight: 600; color: var(--dark); font-size: 15px; }
+  .card-body { padding: 20px; }
+
+  /* ─── TABLE ─── */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th {
+    background: var(--teal-bg); color: var(--teal-dark); font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.8px; padding: 10px 14px;
+    text-align: left; font-weight: 600; border-bottom: 2px solid var(--teal-mid);
+  }
+  .data-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+  .data-table tr:hover td { background: var(--teal-bg); }
+  .data-table tr:last-child td { border-bottom: none; }
+
+  /* ─── BADGES ─── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+  .badge.critical { background: var(--red-light); color: var(--red); }
+  .badge.poor { background: #fde8cc; color: #c06010; }
+  .badge.fair { background: var(--amber-light); color: #b07018; }
+  .badge.good { background: var(--green-light); color: #1a7a40; }
+  .badge.excellent { background: #e8f4fd; color: #1565c0; }
+  .badge.pending { background: #f0eaff; color: #6427c0; }
+  .badge.inprogress { background: var(--amber-light); color: #b07018; }
+  .badge.completed { background: var(--green-light); color: #1a7a40; }
+
+  /* ─── SCORE BAR ─── */
+  .score-bar-wrap { display: flex; align-items: center; gap: 10px; }
+  .score-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+  .score-fill.critical { background: var(--red); }
+  .score-fill.poor { background: #e07030; }
+  .score-fill.fair { background: var(--amber); }
+  .score-fill.good { background: var(--green); }
+  .score-fill.excellent { background: #1565c0; }
+  .score-num { font-size: 13px; font-weight: 600; color: var(--dark); min-width: 28px; text-align: right; }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    transition: all .2s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--teal); color: white; }
+  .btn-primary:hover { background: var(--teal-dark); }
+  .btn-secondary { background: var(--teal-bg); color: var(--teal-dark); border: 1px solid var(--teal-mid); }
+  .btn-secondary:hover { background: var(--teal-mid); }
+  .btn-danger { background: var(--red-light); color: var(--red); border: 1px solid #f5c6c2; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* ─── GRID LAYOUTS ─── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+  /* ─── FORM ELEMENTS ─── */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--dark); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-control {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+    border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 13.5px;
+    color: var(--text); background: white; transition: border-color .2s;
+    outline: none;
+  }
+  .form-control:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(13,115,119,0.12); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* ─── RATING STARS ─── */
+  .rating-group { margin-bottom: 20px; }
+  .rating-element-name { font-weight: 600; color: var(--dark); font-size: 13px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .rating-stars { display: flex; gap: 6px; }
+  .star {
+    width: 36px; height: 36px; border-radius: 6px; border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px; font-weight: 700; color: var(--muted);
+    transition: all .15s;
+  }
+  .star:hover, .star.active { border-color: var(--teal); background: var(--teal); color: white; }
+  .star.rating-1.active { border-color: var(--red); background: var(--red); }
+  .star.rating-2.active { border-color: #e07030; background: #e07030; }
+  .star.rating-3.active { border-color: var(--amber); background: var(--amber); }
+  .star.rating-4.active { border-color: var(--green); background: var(--green); }
+  .star.rating-5.active { border-color: #1565c0; background: #1565c0; }
+  .rating-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ─── ALERT BANNER ─── */
+  .alert-banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; border-radius: 10px; margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .alert-banner.critical { background: var(--red-light); color: var(--red); border: 1px solid #f5c6c2; }
+  .alert-banner.warning { background: var(--amber-light); color: #a06020; border: 1px solid #f0d090; }
+  .alert-banner.info { background: var(--teal-bg); color: var(--teal-dark); border: 1px solid var(--teal-mid); }
+  .alert-icon { font-size: 18px; }
+
+  /* ─── PROGRESS RING ─── */
+  .score-ring { display: inline-flex; align-items: center; justify-content: center; position: relative; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-text { position: absolute; text-align: center; }
+  .score-ring-num { font-size: 22px; font-weight: 700; color: var(--dark); display: block; line-height: 1; }
+  .score-ring-label { font-size: 10px; color: var(--muted); }
+
+  /* ─── BUILDING DETAIL ─── */
+  .building-hero {
+    background: linear-gradient(135deg, var(--teal-dark) 0%, var(--teal) 100%);
+    border-radius: 12px; padding: 24px; color: white; margin-bottom: 20px;
+    position: relative; overflow: hidden;
+  }
+  .building-hero::after {
+    content: '🏛️'; position: absolute; right: 24px; bottom: -10px;
+    font-size: 80px; opacity: .1;
+  }
+  .building-hero-name { font-family: 'Playfair Display', serif; font-size: 24px; margin-bottom: 6px; }
+  .building-hero-meta { opacity: .8; font-size: 13px; display: flex; gap: 20px; }
+  .building-hero-score { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 1000;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 16px; width: 640px; max-width: 95vw;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.2);
+    animation: slideUp .3s ease;
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-title { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--dark); }
+  .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); }
+  .modal-body { padding: 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* ─── CHART CONTAINER ─── */
+  .chart-wrap { position: relative; height: 260px; }
+
+  /* ─── MINI SPARK ─── */
+  .trend-up { color: var(--green); font-size: 12px; }
+  .trend-down { color: var(--red); font-size: 12px; }
+
+  /* ─── TASK KANBAN ─── */
+  .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kanban-col { background: var(--bg); border-radius: 10px; padding: 14px; min-height: 300px; }
+  .kanban-header { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .kanban-count { background: var(--border); color: var(--text); border-radius: 10px; padding: 2px 8px; font-size: 11px; }
+  .task-card {
+    background: white; border-radius: 8px; padding: 12px;
+    border: 1px solid var(--border); margin-bottom: 10px;
+    cursor: pointer; transition: all .2s;
+  }
+  .task-card:hover { box-shadow: 0 4px 12px rgba(13,115,119,0.1); transform: translateY(-1px); }
+  .task-title { font-weight: 600; font-size: 13px; color: var(--dark); margin-bottom: 6px; }
+  .task-meta { font-size: 11px; color: var(--muted); display: flex; gap: 10px; }
+  .priority-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .priority-dot.high { background: var(--red); }
+  .priority-dot.medium { background: var(--amber); }
+  .priority-dot.low { background: var(--green); }
+
+  /* ─── TOAST ─── */
+  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--dark); color: white; padding: 12px 18px;
+    border-radius: 10px; font-size: 13px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    animation: slideIn .3s ease; min-width: 260px;
+  }
+  .toast.success { border-left: 4px solid var(--green); }
+  .toast.error { border-left: 4px solid var(--red); }
+  @keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    .kanban { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-name">HeritageCare</div>
+    <div class="brand-sub">Condition Monitoring System</div>
+  </div>
+  <nav>
+    <div class="nav-section">
+      <div class="nav-label">Overview</div>
+      <div class="nav-item active" onclick="navigate('dashboard', this)">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Heritage</div>
+      <div class="nav-item" onclick="navigate('buildings', this)">
+        <span class="nav-icon">🏛️</span> Buildings
+      </div>
+      <div class="nav-item" onclick="navigate('inspect', this)">
+        <span class="nav-icon">📋</span> New Inspection
+      </div>
+      <div class="nav-item" onclick="navigate('history', this)">
+        <span class="nav-icon">📈</span> Condition History
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Maintenance</div>
+      <div class="nav-item" onclick="navigate('tasks', this)">
+        <span class="nav-icon">🔧</span> Task Board
+      </div>
+      <div class="nav-item" onclick="navigate('alerts', this)">
+        <span class="nav-icon">🔔</span> Alerts
+        <span style="margin-left:auto;background:var(--red);color:white;border-radius:10px;padding:1px 7px;font-size:10px;">3</span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Reports</div>
+      <div class="nav-item" onclick="navigate('reports', this)">
+        <span class="nav-icon">📄</span> Reports
+      </div>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-badge">
+      <div class="user-avatar">MA</div>
+      <div>
+        <div class="user-name">Mwita Amani</div>
+        <div class="user-role">System Administrator</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="topbar-actions">
+      <span style="color:var(--muted);font-size:12px;">Dar es Salaam Antiquities Dept.</span>
+      <div class="alert-badge" onclick="navigate('alerts', document.querySelector('.nav-item:nth-child(5)'))">⚠️ 3 Critical Alerts</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ═══ DASHBOARD ═══ -->
+    <div class="view active" id="view-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Buildings</div>
+          <div class="stat-value">47</div>
+          <div class="stat-sub">Registered heritage sites</div>
+          <div class="stat-icon">🏛️</div>
+        </div>
+        <div class="stat-card critical">
+          <div class="stat-label">Critical Condition</div>
+          <div class="stat-value" style="color:var(--red)">5</div>
+          <div class="stat-sub">Score below 2.0</div>
+          <div class="stat-icon">⚠️</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-label">Need Attention</div>
+          <div class="stat-value" style="color:var(--amber)">12</div>
+          <div class="stat-sub">Score 2.0 – 2.9</div>
+          <div class="stat-icon">🔔</div>
+        </div>
+        <div class="stat-card good">
+          <div class="stat-label">Open Tasks</div>
+          <div class="stat-value" style="color:var(--green)">19</div>
+          <div class="stat-sub">8 overdue</div>
+          <div class="stat-icon">🔧</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Buildings Requiring Immediate Action</div>
+            <button class="btn btn-secondary btn-sm" onclick="navigate('buildings', document.querySelectorAll('.nav-item')[1])">View All</button>
+          </div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead><tr>
+                <th>Building</th><th>Score</th><th>Status</th><th>Last Inspected</th>
+              </tr></thead>
+              <tbody>
+                <tr onclick="openBuilding('Livingstone House')">
+                  <td><strong>Livingstone House</strong><br><span style="color:var(--muted);font-size:11px;">Stone Town, Plot 14A</span></td>
+                  <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill critical" style="width:26%"></div></div><span class="score-num">1.3</span></div></td>
+                  <td><span class="badge critical">● Critical</span></td>
+                  <td>Apr 28, 2026</td>
+                </tr>
+                <tr onclick="openBuilding('Old Customs House')">
+                  <td><strong>Old Customs House</strong><br><span style="color:var(--muted);font-size:11px;">Harbour Front, B-07</span></td>
+                  <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill critical" style="width:36%"></div></div><span class="score-num">1.8</span></div></td>
+                  <td><span class="badge critical">● Critical</span></td>
+                  <td>Apr 25, 2026</td>
+                </tr>
+                <tr onclick="openBuilding('Azania Front Church')">
+                  <td><strong>Azania Front Church</strong><br><span style="color:var(--muted);font-size:11px;">Ocean Road, C-02</span></td>
+                  <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill poor" style="width:44%"></div></div><span class="score-num">2.2</span></div></td>
+                  <td><span class="badge poor">● Poor</span></td>
+                  <td>Apr 20, 2026</td>
+                </tr>
+                <tr onclick="openBuilding('Old Boma')">
+                  <td><strong>Old Boma</strong><br><span style="color:var(--muted);font-size:11px;">Kivukoni, A-01</span></td>
+                  <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill poor" style="width:50%"></div></div><span class="score-num">2.5</span></div></td>
+                  <td><span class="badge fair">● Fair</span></td>
+                  <td>Apr 15, 2026</td>
+                </tr>
+                <tr onclick="openBuilding('Aga Khan Mosque')">
+                  <td><strong>Aga Khan Mosque</strong><br><span style="color:var(--muted);font-size:11px;">Mosque Street, D-09</span></td>
+                  <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill good" style="width:72%"></div></div><span class="score-num">3.6</span></div></td>
+                  <td><span class="badge good">● Good</span></td>
+                  <td>Apr 10, 2026</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><div class="card-title">Condition Distribution</div></div>
+            <div class="card-body"><div class="chart-wrap"><canvas id="donutChart"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Portfolio Condition Trend — Last 6 Months</div></div>
+        <div class="card-body"><div class="chart-wrap"><canvas id="trendChart"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ BUILDINGS ═══ -->
+    <div class="view" id="view-buildings">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Heritage Building Registry</div>
+          <div style="display:flex;gap:8px">
+            <input class="form-control" style="width:200px" placeholder="🔍  Search buildings…" oninput="filterBuildings(this.value)">
+            <button class="btn btn-primary btn-sm">+ Add Building</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0">
+          <table class="data-table" id="buildings-table">
+            <thead><tr>
+              <th>Registration #</th><th>Building Name</th><th>Location</th><th>Style</th><th>Composite Score</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="buildings-tbody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ INSPECTION FORM ═══ -->
+    <div class="view" id="view-inspect">
+      <div class="alert-banner info">
+        <span class="alert-icon">ℹ️</span>
+        <span>Rate each building element from 1 (Critical) to 5 (Excellent) using the standardised rubric. All elements are required.</span>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Inspection Details</div></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Building</label>
+              <select class="form-control" id="inspect-building">
+                <option>Select a building…</option>
+                <option>Livingstone House</option>
+                <option>Old Customs House</option>
+                <option>Azania Front Church</option>
+                <option>Old Boma</option>
+                <option>Aga Khan Mosque</option>
+                <option>State House Annex</option>
+                <option>Ismaili Centre</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Inspection Date</label>
+                <input class="form-control" type="date" id="inspect-date" value="2026-05-07">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Inspector</label>
+                <input class="form-control" value="Mwita Amani" readonly>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Weather Conditions</label>
+              <select class="form-control">
+                <option>Clear / Dry</option><option>Overcast</option><option>Wet / Rainy</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">General Notes</label>
+              <textarea class="form-control" rows="3" placeholder="Overall observations and context…"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Composite Score Preview</div>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+            <div class="score-ring" id="scoreRing">
+              <svg width="140" height="140" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="56" fill="none" stroke="#e0f0f0" stroke-width="12"/>
+                <circle cx="70" cy="70" r="56" fill="none" stroke="#0D7377" stroke-width="12"
+                  stroke-dasharray="352" stroke-dashoffset="352" stroke-linecap="round"
+                  id="ringCircle" style="transition:stroke-dashoffset .6s ease"/>
+              </svg>
+              <div class="score-ring-text">
+                <span class="score-ring-num" id="ringNum">—</span>
+                <span class="score-ring-label">/ 5.0</span>
+              </div>
+            </div>
+            <div id="composite-label" style="font-size:13px;color:var(--muted)">Complete all ratings below</div>
+            <div id="threshold-warn" style="display:none" class="alert-banner critical" style="width:100%">
+              <span>⚠️ Score below threshold — alert will be triggered on submission</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Element Condition Ratings</div></div>
+        <div class="card-body">
+          <div id="rating-elements"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px">
+        <button class="btn btn-secondary">Save Draft</button>
+        <button class="btn btn-primary" onclick="submitInspection()">✓ Submit Inspection</button>
+      </div>
+    </div>
+
+    <!-- ═══ CONDITION HISTORY ═══ -->
+    <div class="view" id="view-history">
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header">
+          <div class="card-title">Building Condition History</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select class="form-control btn-sm" id="history-building" onchange="updateHistory()">
+              <option>Livingstone House</option>
+              <option>Old Customs House</option>
+              <option>Azania Front Church</option>
+              <option>Old Boma</option>
+              <option>Aga Khan Mosque</option>
+            </select>
+            <select class="form-control btn-sm">
+              <option>Last 12 months</option><option>Last 6 months</option><option>All time</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap" style="height:300px"><canvas id="historyChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="three-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Element Breakdown</div></div>
+          <div class="card-body">
+            <div id="element-breakdown"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Inspection Log</div></div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Score</th><th>Inspector</th></tr></thead>
+              <tbody>
+                <tr><td>Apr 28</td><td><span style="color:var(--red);font-weight:700">1.3</span></td><td>M. Amani</td></tr>
+                <tr><td>Mar 15</td><td><span style="color:var(--red);font-weight:700">1.6</span></td><td>J. Kimaro</td></tr>
+                <tr><td>Feb 02</td><td><span style="color:#e07030;font-weight:700">2.1</span></td><td>M. Amani</td></tr>
+                <tr><td>Jan 10</td><td><span style="color:var(--amber);font-weight:700">2.8</span></td><td>J. Kimaro</td></tr>
+                <tr><td>Dec 12</td><td><span style="color:var(--green);font-weight:700">3.2</span></td><td>M. Amani</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Alert History</div></div>
+          <div class="card-body">
+            <div class="alert-banner critical" style="margin-bottom:10px"><span>⚠️</span><div><strong>Apr 28</strong> — Score 1.3 triggered critical alert. Notification sent to 4 officers.</div></div>
+            <div class="alert-banner critical" style="margin-bottom:10px"><span>⚠️</span><div><strong>Mar 15</strong> — Score 1.6 triggered alert. 3 maintenance tasks created.</div></div>
+            <div class="alert-banner warning"><span>⚡</span><div><strong>Feb 02</strong> — Score 2.1, below threshold 2.5. Warning issued.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TASK BOARD ═══ -->
+    <div class="view" id="view-tasks">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <div></div>
+        <button class="btn btn-primary" onclick="openTaskModal()">+ New Task</button>
+      </div>
+      <div class="kanban">
+        <div class="kanban-col">
+          <div class="kanban-header">Pending <span class="kanban-count">7</span></div>
+          <div id="tasks-pending"></div>
+        </div>
+        <div class="kanban-col">
+          <div class="kanban-header">In Progress <span class="kanban-count">6</span></div>
+          <div id="tasks-progress"></div>
+        </div>
+        <div class="kanban-col">
+          <div class="kanban-header">Completed <span class="kanban-count">6</span></div>
+          <div id="tasks-done"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ ALERTS ═══ -->
+    <div class="view" id="view-alerts">
+      <div class="alert-banner critical" style="margin-bottom:20px">
+        <span class="alert-icon">🚨</span>
+        <div><strong>3 buildings are in critical condition</strong> and require immediate intervention. Maintenance officers have been notified.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Active Alerts</div></div>
+        <div class="card-body" style="padding:0">
+          <table class="data-table">
+            <thead><tr><th>Severity</th><th>Building</th><th>Composite Score</th><th>Triggered</th><th>Assigned To</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="badge critical">🔴 Critical</span></td>
+                <td><strong>Livingstone House</strong></td>
+                <td><strong style="color:var(--red)">1.3 / 5.0</strong></td>
+                <td>Apr 28, 2026</td>
+                <td>A. Mbwana</td>
+                <td><button class="btn btn-primary btn-sm" onclick="showToast('Task created for Livingstone House','success')">Create Task</button></td>
+              </tr>
+              <tr>
+                <td><span class="badge critical">🔴 Critical</span></td>
+                <td><strong>Old Customs House</strong></td>
+                <td><strong style="color:var(--red)">1.8 / 5.0</strong></td>
+                <td>Apr 25, 2026</td>
+                <td>B. Haji</td>
+                <td><button class="btn btn-primary btn-sm" onclick="showToast('Task created for Old Customs House','success')">Create Task</button></td>
+              </tr>
+              <tr>
+                <td><span class="badge poor">🟠 Warning</span></td>
+                <td><strong>Azania Front Church</strong></td>
+                <td><strong style="color:#e07030">2.2 / 5.0</strong></td>
+                <td>Apr 20, 2026</td>
+                <td>C. Nyundo</td>
+                <td><button class="btn btn-secondary btn-sm">Acknowledge</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-header"><div class="card-title">Notification Log</div></div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg);border-radius:8px">
+              <span style="font-size:16px">📧</span>
+              <div><strong style="font-size:13px">Email sent to 4 officers</strong><br><span style="color:var(--muted);font-size:12px">Livingstone House — Critical alert — Apr 28, 09:14 AM</span></div>
+              <span style="margin-left:auto" class="badge good">Delivered</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg);border-radius:8px">
+              <span style="font-size:16px">📧</span>
+              <div><strong style="font-size:13px">Email sent to 3 officers</strong><br><span style="color:var(--muted);font-size:12px">Old Customs House — Critical alert — Apr 25, 02:31 PM</span></div>
+              <span style="margin-left:auto" class="badge good">Delivered</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg);border-radius:8px">
+              <span style="font-size:16px">📱</span>
+              <div><strong style="font-size:13px">In-app notification (5 users)</strong><br><span style="color:var(--muted);font-size:12px">Azania Front Church — Warning — Apr 20, 11:05 AM</span></div>
+              <span style="margin-left:auto" class="badge good">Delivered</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ REPORTS ═══ -->
+    <div class="view" id="view-reports">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Generate Inspection Report</div></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Building</label>
+              <select class="form-control">
+                <option>Livingstone House</option>
+                <option>Old Customs House</option>
+                <option>Azania Front Church</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">From Date</label>
+                <input class="form-control" type="date" value="2026-01-01">
+              </div>
+              <div class="form-group">
+                <label class="form-label">To Date</label>
+                <input class="form-control" type="date" value="2026-05-07">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Report Type</label>
+              <select class="form-control">
+                <option>Full Inspection Report (PDF)</option>
+                <option>Condition Summary</option>
+                <option>Maintenance Task Report</option>
+                <option>Portfolio Overview</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" style="width:100%" onclick="showToast('Report generated! Downloading…','success')">📄 Generate Report</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Recent Reports</div></div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead><tr><th>Report</th><th>Generated</th><th>By</th><th></th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>Livingstone House — Apr 2026</strong><br><span style="color:var(--muted);font-size:11px">Full Inspection Report</span></td>
+                  <td>Apr 28</td><td>M. Amani</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="showToast('Opening report…','success')">⬇ PDF</button></td>
+                </tr>
+                <tr>
+                  <td><strong>Portfolio Overview — Q1 2026</strong><br><span style="color:var(--muted);font-size:11px">Quarterly Summary</span></td>
+                  <td>Apr 01</td><td>M. Amani</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="showToast('Opening report…','success')">⬇ PDF</button></td>
+                </tr>
+                <tr>
+                  <td><strong>Old Customs House — Mar 2026</strong><br><span style="color:var(--muted);font-size:11px">Condition Summary</span></td>
+                  <td>Mar 20</td><td>J. Kimaro</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="showToast('Opening report…','success')">⬇ PDF</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Create Maintenance Task</div>
+      <button class="modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Building</label>
+        <select class="form-control">
+          <option>Livingstone House</option>
+          <option>Old Customs House</option>
+          <option>Azania Front Church</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Task Description</label>
+        <textarea class="form-control" rows="3" placeholder="Describe the maintenance action required…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Priority</label>
+          <select class="form-control">
+            <option>High — Emergency</option>
+            <option>Medium — Urgent</option>
+            <option>Low — Routine</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Deadline</label>
+          <input class="form-control" type="date">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Assigned Officer</label>
+        <select class="form-control">
+          <option>A. Mbwana</option>
+          <option>B. Haji</option>
+          <option>C. Nyundo</option>
+          <option>D. Rashidi</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeTaskModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="createTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ── DATA ──
+const buildings = [
+  { reg: 'DSM-HB-001', name: 'Livingstone House', loc: 'Stone Town, 14A', style: 'Colonial Gothic', score: 1.3 },
+  { reg: 'DSM-HB-002', name: 'Old Customs House', loc: 'Harbour Front, B-07', style: 'Neo-Classical', score: 1.8 },
+  { reg: 'DSM-HB-003', name: 'Azania Front Church', loc: 'Ocean Road, C-02', style: 'Gothic Revival', score: 2.2 },
+  { reg: 'DSM-HB-004', name: 'Old Boma', loc: 'Kivukoni, A-01', style: 'Swahili-German', score: 2.5 },
+  { reg: 'DSM-HB-005', name: 'Aga Khan Mosque', loc: 'Mosque Street, D-09', style: 'Indo-Islamic', score: 3.6 },
+  { reg: 'DSM-HB-006', name: 'State House Annex', loc: 'Msasani Hill, E-04', style: 'Colonial', score: 3.9 },
+  { reg: 'DSM-HB-007', name: 'Ismaili Centre', loc: 'Upanga Road, F-12', style: 'Modernist', score: 4.2 },
+  { reg: 'DSM-HB-008', name: 'Lutheran Church', loc: 'Luthuli Street, G-03', style: 'Romanesque', score: 2.8 },
+  { reg: 'DSM-HB-009', name: 'High Court Building', loc: 'Sokoine Drive, H-01', style: 'British Colonial', score: 3.1 },
+  { reg: 'DSM-HB-010', name: 'Old Post Office', loc: 'Samora Ave, I-06', style: 'Colonial', score: 1.9 },
+];
+
+const elements = [
+  { key: 'roof', label: 'Roof', weight: 0.20, icon: '🏠' },
+  { key: 'walls', label: 'Walls & Facade', weight: 0.20, icon: '🧱' },
+  { key: 'windows', label: 'Windows & Doors', weight: 0.15, icon: '🪟' },
+  { key: 'foundation', label: 'Foundations', weight: 0.25, icon: '⬛' },
+  { key: 'interior', label: 'Interior Structural', weight: 0.10, icon: '🏗️' },
+  { key: 'services', label: 'Services & Utilities', weight: 0.10, icon: '⚡' },
+];
+const ratingLabels = { 1: 'Critical', 2: 'Poor', 3: 'Fair', 4: 'Good', 5: 'Excellent' };
+
+const tasks_data = {
+  pending: [
+    { title: 'Roof emergency repair', building: 'Livingstone House', due: 'May 10', priority: 'high' },
+    { title: 'Foundation inspection', building: 'Old Customs House', due: 'May 15', priority: 'high' },
+    { title: 'Window frame replacement', building: 'Azania Front Church', due: 'Jun 01', priority: 'medium' },
+    { title: 'Drainage clearing', building: 'Old Boma', due: 'May 20', priority: 'medium' },
+    { title: 'Wall crack sealing', building: 'Old Post Office', due: 'May 25', priority: 'high' },
+    { title: 'Interior plaster repair', building: 'Lutheran Church', due: 'Jun 10', priority: 'low' },
+    { title: 'Electrical safety audit', building: 'High Court Building', due: 'Jun 15', priority: 'medium' },
+  ],
+  progress: [
+    { title: 'Roof tile replacement', building: 'Old Customs House', due: 'May 08', priority: 'high' },
+    { title: 'Structural assessment', building: 'Livingstone House', due: 'May 09', priority: 'high' },
+    { title: 'Facade repointing', building: 'Aga Khan Mosque', due: 'May 20', priority: 'medium' },
+    { title: 'Door restoration', building: 'Old Boma', due: 'May 30', priority: 'low' },
+    { title: 'Gutter replacement', building: 'Lutheran Church', due: 'May 18', priority: 'medium' },
+    { title: 'Plumbing repair', building: 'State House Annex', due: 'May 22', priority: 'medium' },
+  ],
+  done: [
+    { title: 'Emergency shoring', building: 'Livingstone House', due: 'Apr 20', priority: 'high' },
+    { title: 'Pest treatment', building: 'Ismaili Centre', due: 'Apr 15', priority: 'low' },
+    { title: 'Paint application', building: 'State House Annex', due: 'Apr 25', priority: 'low' },
+    { title: 'Fence repair', building: 'Old Boma', due: 'Apr 10', priority: 'medium' },
+    { title: 'Lighting upgrade', building: 'High Court Building', due: 'Apr 28', priority: 'medium' },
+    { title: 'Drainage repair', building: 'Azania Front Church', due: 'Apr 05', priority: 'high' },
+  ]
+};
+
+let ratings = {};
+let charts = {};
+
+// ── NAVIGATION ──
+function navigate(view, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  if (el) el.classList.add('active');
+  const titles = { dashboard: 'Dashboard', buildings: 'Heritage Building Registry', inspect: 'New Inspection', history: 'Condition History', tasks: 'Maintenance Task Board', alerts: 'Alerts & Notifications', reports: 'Reports' };
+  document.getElementById('page-title').textContent = titles[view] || view;
+
+  if (view === 'dashboard') initDashboard();
+  if (view === 'buildings') renderBuildings(buildings);
+  if (view === 'inspect') initInspectForm();
+  if (view === 'history') initHistory();
+  if (view === 'tasks') renderTasks();
+}
+
+// ── DASHBOARD CHARTS ──
+function initDashboard() {
+  if (charts.donut) charts.donut.destroy();
+  if (charts.trend) charts.trend.destroy();
+
+  const dCtx = document.getElementById('donutChart').getContext('2d');
+  charts.donut = new Chart(dCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Critical (≤2.0)', 'Poor (2.0–2.5)', 'Fair (2.5–3.0)', 'Good (3.0–4.0)', 'Excellent (≥4.0)'],
+      datasets: [{ data: [5, 7, 8, 20, 7],
+        backgroundColor: ['#c0392b','#e07030','#e8a020','#27ae60','#1565c0'],
+        borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: { cutout: '65%', plugins: { legend: { position: 'right', labels: { font: { family: 'DM Sans', size: 12 }, boxWidth: 12 } } } }
+  });
+
+  const tCtx = document.getElementById('trendChart').getContext('2d');
+  charts.trend = new Chart(tCtx, {
+    type: 'line',
+    data: {
+      labels: ['Dec 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'May 26'],
+      datasets: [
+        { label: 'Portfolio Average', data: [3.1, 3.0, 2.8, 2.7, 2.6, 2.5], borderColor: '#0D7377', backgroundColor: 'rgba(13,115,119,0.08)', tension: 0.4, fill: true, pointRadius: 5 },
+        { label: 'Alert Threshold', data: [2.5,2.5,2.5,2.5,2.5,2.5], borderColor: '#c0392b', borderDash: [6,4], pointRadius: 0, tension: 0 },
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { font: { family: 'DM Sans', size: 12 }, boxWidth: 12 } } }, scales: { y: { min: 1, max: 5, grid: { color: '#e8f0f0' } }, x: { grid: { color: '#e8f0f0' } } } }
+  });
+}
+
+// ── BUILDINGS TABLE ──
+function renderBuildings(data) {
+  const tbody = document.getElementById('buildings-tbody');
+  tbody.innerHTML = data.map((b, i) => {
+    const cls = b.score <= 2.0 ? 'critical' : b.score <= 2.5 ? 'poor' : b.score <= 3.0 ? 'fair' : b.score <= 4.0 ? 'good' : 'excellent';
+    const pct = (b.score / 5) * 100;
+    return `<tr>
+      <td style="font-size:12px;color:var(--muted)">${b.reg}</td>
+      <td><strong>${b.name}</strong></td>
+      <td>${b.loc}</td>
+      <td style="font-size:12px">${b.style}</td>
+      <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill ${cls}" style="width:${pct}%"></div></div><span class="score-num">${b.score.toFixed(1)}</span></div></td>
+      <td><span class="badge ${cls}">${ratingLabels[Math.round(b.score)] || 'Fair'}</span></td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="showToast('Opening ${b.name}…','success')">View</button>
+        <button class="btn btn-secondary btn-sm" onclick="navigate('inspect',document.querySelectorAll('.nav-item')[2])">Inspect</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filterBuildings(q) {
+  const filtered = buildings.filter(b => b.name.toLowerCase().includes(q.toLowerCase()) || b.loc.toLowerCase().includes(q.toLowerCase()));
+  renderBuildings(filtered);
+}
+
+// ── INSPECTION FORM ──
+function initInspectForm() {
+  ratings = {};
+  const container = document.getElementById('rating-elements');
+  container.innerHTML = elements.map(el => `
+    <div class="rating-group">
+      <div class="rating-element-name">
+        <span>${el.icon} ${el.label}</span>
+        <span style="color:var(--muted);font-size:11px">Weight: ${(el.weight*100).toFixed(0)}%</span>
+      </div>
+      <div class="rating-stars">
+        ${[1,2,3,4,5].map(v => `<div class="star rating-${v}" onclick="setRating('${el.key}',${v},this.parentElement)">${v}</div>`).join('')}
+      </div>
+      <div class="rating-hint">${getRatingHint(el.key)}</div>
+    </div>
+  `).join('<hr style="border:none;border-top:1px solid var(--border);margin:16px 0">');
+  updateComposite();
+}
+
+function getRatingHint(key) {
+  const hints = { roof: 'Check tiles, gutters, flashing, and drainage condition.', walls: 'Assess cracks, damp penetration, and facade erosion.', windows: 'Inspect frames, glass, sills, and door hardware.', foundation: 'Look for subsidence, cracking, and moisture ingress.', interior: 'Check floor integrity, ceiling, and internal structure.', services: 'Assess electrical, plumbing, and HVAC systems.' };
+  return hints[key] || '';
+}
+
+function setRating(key, val, container) {
+  ratings[key] = val;
+  container.querySelectorAll('.star').forEach((s, i) => { s.classList.toggle('active', i < val); });
+  updateComposite();
+}
+
+function updateComposite() {
+  const rated = Object.keys(ratings);
+  if (rated.length === 0) { document.getElementById('ringNum').textContent = '—'; return; }
+  let score = 0;
+  elements.forEach(el => { if (ratings[el.key]) score += ratings[el.key] * el.weight; });
+  const max = elements.filter(e => ratings[e.key]).reduce((s, e) => s + e.weight, 0);
+  const normalised = score / max;
+  document.getElementById('ringNum').textContent = normalised.toFixed(1);
+  const offset = 352 - (normalised / 5) * 352;
+  document.getElementById('ringCircle').style.strokeDashoffset = offset;
+  const cls = normalised <= 2.0 ? '#c0392b' : normalised <= 2.5 ? '#e07030' : normalised <= 3.0 ? '#e8a020' : normalised <= 4.0 ? '#27ae60' : '#1565c0';
+  document.getElementById('ringCircle').style.stroke = cls;
+  const lbl = normalised <= 2.0 ? 'Critical' : normalised <= 2.5 ? 'Poor' : normalised <= 3.0 ? 'Fair' : normalised <= 4.0 ? 'Good' : 'Excellent';
+  document.getElementById('composite-label').textContent = lbl + ' condition';
+  document.getElementById('threshold-warn').style.display = normalised < 2.5 && rated.length === elements.length ? 'flex' : 'none';
+}
+
+function submitInspection() {
+  if (Object.keys(ratings).length < elements.length) { showToast('Please rate all 6 elements before submitting', 'error'); return; }
+  showToast('Inspection submitted successfully!', 'success');
+  setTimeout(() => { navigate('dashboard', document.querySelector('.nav-item')); document.querySelector('.nav-item').classList.add('active'); }, 1000);
+}
+
+// ── HISTORY CHART ──
+function initHistory() {
+  if (charts.history) charts.history.destroy();
+  const ctx = document.getElementById('historyChart').getContext('2d');
+  charts.history = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Dec 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'May 26'],
+      datasets: elements.map((el, i) => ({
+        label: el.label,
+        data: [3+Math.random(), 2.8+Math.random()*0.5, 2.6+Math.random()*0.4, 2.4+Math.random()*0.5, 2+Math.random()*0.5, 1.5+Math.random()].map(v => Math.max(1, Math.min(5, v))),
+        borderColor: ['#0D7377','#e07030','#e8a020','#c0392b','#27ae60','#1565c0'][i],
+        tension: 0.4, pointRadius: 3, borderWidth: 2
+      }))
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { font: { family: 'DM Sans', size: 11 }, boxWidth: 10 } } }, scales: { y: { min: 1, max: 5, grid: { color: '#e8f0f0' } }, x: { grid: { color: '#e8f0f0' } } } }
+  });
+
+  const breakdown = document.getElementById('element-breakdown');
+  breakdown.innerHTML = elements.map(el => {
+    const score = (1.5 + Math.random() * 2).toFixed(1);
+    const cls = score <= 2.0 ? 'critical' : score <= 2.5 ? 'poor' : score <= 3.0 ? 'fair' : score <= 4.0 ? 'good' : 'excellent';
+    const pct = (score / 5) * 100;
+    return `<div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>${el.icon} ${el.label}</span><span style="font-weight:600">${score}</span></div>
+      <div class="score-bar" style="height:8px"><div class="score-fill ${cls}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── TASK BOARD ──
+function renderTasks() {
+  ['pending', 'progress', 'done'].forEach(col => {
+    const list = tasks_data[col === 'progress' ? 'progress' : col];
+    document.getElementById('tasks-' + col).innerHTML = list.map(t => `
+      <div class="task-card">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+          <span class="priority-dot ${t.priority}"></span>
+          <div class="task-title">${t.title}</div>
+        </div>
+        <div class="task-meta">
+          <span>🏛️ ${t.building}</span>
+          <span>📅 ${t.due}</span>
+        </div>
+      </div>
+    `).join('');
+  });
+}
+
+// ── MODALS ──
+function openTaskModal() { document.getElementById('taskModal').classList.add('open'); }
+function closeTaskModal() { document.getElementById('taskModal').classList.remove('open'); }
+function createTask() { closeTaskModal(); showToast('Maintenance task created and assigned!', 'success'); }
+
+// ── TOAST ──
+function showToast(msg, type = 'success') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✓' : '✕'}</span>${msg}`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+function openBuilding(name) { showToast('Loading ' + name + '…', 'success'); navigate('history', document.querySelectorAll('.nav-item')[3]); }
+
+// ── INIT ──
+renderBuildings(buildings);
+renderTasks();
+setTimeout(initDashboard, 100);
+</script>
+</body>
+</html>
